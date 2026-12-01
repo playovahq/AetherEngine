@@ -56,6 +56,11 @@ the public-API contract.
   libavcodec ahead of the probe on tvOS for on-demand files; live H.264 does not consult the gate, so a live
   channel keeps the native path. Every other platform keeps the probe's answer. Covered by
   `VideoRoutingPolicyTests`.
+- **SubRip text that is not UTF-8 shows up.** libavcodec drops every event of a text subtitle that is not valid
+  UTF-8, so an embedded Windows-1252 or Windows-1254 SubRip track delivered packets and no cue
+  (`outcome=undecodable`), and such an `.srt` sidecar showed nothing. The embedded and the sidecar decoder now
+  re-encode such a packet before decoding: Windows-1254 for a Turkish track or text with bytes only Turkish uses
+  in that page, Windows-1252 otherwise. UTF-8 is untouched. Covered by `SubtitleTextCharsetTests`.
 - **Dolby Vision files with frames that carry no RPU play at full rate.** A UHD Blu-ray remux had no RPU (and no
   enhancement layer) on 11 of every 24 frames. Apple's decoder drops such frames and everything that references
   them, so on the native route the picture moved once a second. The producer now appends the last RPU to every
