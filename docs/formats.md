@@ -2550,6 +2550,13 @@ Raw live MPEG-TS over HTTP (a tuner, a tuner proxy, or an IPTV panel's continuou
 
 **Software join on raw MPEG-TS.** Such a stream opens with whatever the origin holds of the channel, sent at link speed (8 to 18 s on one IPTV panel). A software session that started on the first packet of that burst would run the whole burst behind the broadcast for as long as it played. So once the burst has landed, the live feeder places the start `SoftwareLiveJoinPolicy.leadSeconds` (4 s) behind the newest media, on a keyframe, and the burst stays in the rewind ring. (The native path's AVPlayer already sits a holdback behind the newest segment.)
 
+**When the burst counts as landed.** The join watches the ring for at least 0.3 s, then until a quarter-second window grows no faster than playback, at most 1.5 s. Two cases need no wait:
+
+- A live HLS ingest that has handed over its whole join batch while the demuxer waits on an empty reader (`LiveIngestSourceInfo.joinIsSpent`) is placed at once. Nothing more arrives before the next segment, so the start is the one the wait would reach.
+- With `LoadOptions.liveJoinTakesTheSourceAsServed` the host has placed the source itself. The join plays from the ring's start, moved to its first keyframe, whatever has landed.
+
+Numbers: [measurements](measurements.md#live-join-the-burst-wait-on-a-reopened-source).
+
 **Software join on live HLS (AE#813).** A live HLS ingest on the software path delivers a whole segment at a time instead, so its holdback follows the segment length (`SoftwareLiveHoldback`):
 
 - The join starts `1.5 x segment + 1 s` behind the newest media (4 s on 2 s segments, 16 s on 10 s segments, at most 45 s).

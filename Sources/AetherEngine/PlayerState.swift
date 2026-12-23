@@ -1178,6 +1178,19 @@ public struct LoadOptions: Sendable, Equatable {
     /// discontinuity. Ignored for VOD.
     public var liveJoinsAtPlaylistStart: Bool = false
 
+    /// The live source opens where the host wants the picture to start, so the software host's live join
+    /// takes it as served. Software path, live sessions with a DVR ring only. Default `false`.
+    ///
+    /// The software host waits for a connect burst to land before it places a live join (at least 0.3 s,
+    /// then quarter-second calm windows, at most 1.5 s), because a panel's burst would otherwise leave
+    /// the picture the whole burst behind the broadcast. A host that reopens its own local copy of the
+    /// channel a fixed distance behind the newest media has already chosen that distance.
+    ///
+    /// Set, the join is decided on the first packets and plays from the ring's start, moved to its first
+    /// keyframe as any join is. The join then neither waits for `liveEdgeCushionSeconds` nor starts deeper
+    /// on a source that delivers in bursts: how much media lies ahead is the host's to choose.
+    public var liveJoinTakesTheSourceAsServed: Bool = false
+
     /// Whether `play()` may move a behind-live playhead by itself. Default `true`, which is the historical
     /// behaviour (AE#444).
     ///
@@ -1811,6 +1824,7 @@ public struct LoadOptions: Sendable, Equatable {
         liveRebufferResumeSeconds: Double? = nil,
         rejoinsLiveEdgeAfterStall: Bool = true,
         liveJoinsAtPlaylistStart: Bool = false,
+        liveJoinTakesTheSourceAsServed: Bool = false,
         clampsLiveResumeToWindow: Bool = true,
         nativeRemoteHLS: Bool = false,
         nativeRemoteHLSIngestFallback: Bool = true,
@@ -1912,6 +1926,7 @@ public struct LoadOptions: Sendable, Equatable {
         self.liveRebufferResumeSeconds = liveRebufferResumeSeconds
         self.rejoinsLiveEdgeAfterStall = rejoinsLiveEdgeAfterStall
         self.liveJoinsAtPlaylistStart = liveJoinsAtPlaylistStart
+        self.liveJoinTakesTheSourceAsServed = liveJoinTakesTheSourceAsServed
         self.clampsLiveResumeToWindow = clampsLiveResumeToWindow
         self.nativeRemoteHLS = nativeRemoteHLS
         self.nativeRemoteHLSIngestFallback = nativeRemoteHLSIngestFallback

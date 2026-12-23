@@ -801,6 +801,17 @@ final class SoftwarePlaybackHost {
     var onLiveSourceSeam: (() -> Void)?
     /// `LoadOptions.liveEdgeCushionSeconds`. Set by the engine before `load()`.
     nonisolated(unsafe) var liveEdgeCushionSeconds: Double?
+    /// Whether the live source says its connect burst has landed (`LiveIngestSourceInfo.joinIsSpent`).
+    /// Set by the engine before `load()`; nil for a source that cannot tell.
+    nonisolated(unsafe) var liveJoinBurstLanded: (@Sendable () -> Bool)?
+    /// `LoadOptions.liveJoinTakesTheSourceAsServed`. Set by the engine before `load()`.
+    nonisolated(unsafe) var liveJoinTakesTheSourceAsServed = false {
+        didSet {
+            liveEdgeLock.lock()
+            liveJoinPolicy = SoftwareLiveJoinPolicy(takesTheSourceAsServed: liveJoinTakesTheSourceAsServed)
+            liveEdgeLock.unlock()
+        }
+    }
 
     /// AE#813: how far behind the newest media this live session holds.
     nonisolated var liveHoldback: SoftwareLiveHoldback {
@@ -3409,7 +3420,7 @@ final class SoftwarePlaybackHost {
         retentionClaims.removeAll()
         liveEdgeLock.lock()
         sessionStartPts = .nan
-        liveJoinPolicy = SoftwareLiveJoinPolicy()
+        liveJoinPolicy = SoftwareLiveJoinPolicy(takesTheSourceAsServed: liveJoinTakesTheSourceAsServed)
         newestSourcePts = .nan
         liveEdgeLock.unlock()
 
@@ -3660,7 +3671,8 @@ final class SoftwarePlaybackHost {
                                                    newestPts: self.newestSourcePts,
                                                    at: ProcessInfo.processInfo.systemUptime,
                                                    leadSeconds: self.liveHoldback.joinLeadSeconds,
-                                                   minimumSpanSeconds: self.liveHoldback.edgeCushionSeconds)
+                                                   minimumSpanSeconds: self.liveHoldback.edgeCushionSeconds,
+                                                   burstLanded: self.liveJoinBurstLanded?() ?? false)
             }
             let liveHoldback: @Sendable () -> SoftwareLiveHoldback = { [weak self] in
                 self?.liveHoldback ?? .continuous
