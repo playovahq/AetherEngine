@@ -106,8 +106,10 @@ enum AudioLookaheadPolicy {
     ///
     /// `clockRunning` is whether the synchronizer actually advances. A host `play()` or `setRate` during
     /// the hold restarts it while the hold is still on, and such a clock is judged by the underrun rule
-    /// again. `sourceDry` is read only when the lead is under the underrun point, since it takes the
-    /// read-ahead's lock.
+    /// again: under the point it pauses, at or over it the session plays and the hold is over. A source
+    /// that delivers exactly in real time never builds `rebufferResumeLeadSeconds` under a running clock,
+    /// so waiting for that lead there would report a rebuffer for as long as it plays. `sourceDry` is read
+    /// only when the lead is under the underrun point, since it takes the read-ahead's lock.
     static func directLiveClockAction(
         rebuffering: Bool,
         clockRunning: Bool,
@@ -120,6 +122,7 @@ enum AudioLookaheadPolicy {
         if rebuffering {
             if lead >= rebufferResumeLeadSeconds { return .resume }
             guard clockRunning else { return .none }
+            if lead >= underrunPauseLeadSeconds { return .resume }
         }
         return lead < underrunPauseLeadSeconds && sourceDry() ? .pauseForRebuffer : .none
     }

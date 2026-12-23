@@ -182,7 +182,16 @@ struct AudioLookaheadStateTests {
         // A host play() or setRate during the hold starts the synchronizer while the flag is still set.
         #expect(directLive(rebuffering: true, running: true, fed: 16.0, dry: true) == .pauseForRebuffer)
         #expect(directLive(rebuffering: true, running: false, fed: 16.0, dry: true) == .none)
-        #expect(directLive(rebuffering: true, running: true, fed: 17.0, dry: true) == .none)
+        #expect(directLive(rebuffering: true, running: true, fed: 16.0, dry: false) == .none)
+    }
+
+    @Test("AE#1121: a clock restarted during the hold ends the hold once it is over the underrun point")
+    func directLiveRestartedClockOverTheUnderrunPointEndsTheHold() {
+        // A real-time source never reaches the 2 s a standing clock waits for, so the session would report
+        // a rebuffer for as long as it plays.
+        #expect(directLive(rebuffering: true, running: true, fed: 16.6, dry: true) == .resume)
+        #expect(directLive(rebuffering: true, running: false, fed: 16.6, dry: true) == .none)
+        #expect(directLive(rebuffering: true, running: true, fed: 15.9 + AudioLookaheadPolicy.underrunPauseLeadSeconds + 0.001, dry: true) == .resume)
     }
 
     @Test("AE#1121: a clock armed off video (no audio buffer yet) never pauses for audio")
