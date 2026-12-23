@@ -715,6 +715,21 @@ Current rule: [architecture-software.md › VideoToolbox output metadata](archit
 
 The check: the metadata on an unchanged picture switched every 3 s between a 1000 and a 4000 nit set. Filmed with the exposure locked, the ratio of the 4000 to the 1500 nit patch followed each switch about 2 s later, as it does when AVPlayer switches between a 1000 and a 4000 nit clip. Numbers and method: [`Probes/HDR10PassThrough`](../Probes/HDR10PassThrough/README.md), with the probe described in [architecture-software.md › HDR10 pass-through probe](architecture-software.md#hdr10-pass-through-probe). Also found: VideoToolbox attaches no HDR10 metadata to the frames it decodes, so the software path sent none.
 
+### VP9 decode threads on an Apple TV 4K
+
+Measured on 2026-12-21 on an Apple TV 4K (A10X, three cores, no VP9 hardware): a 3840x2160p60 10-bit VP9 file on the software host, engine 7.66.0 with host patches. It decided on two decode threads per core for VP9 below six cores.
+
+Current rule: [architecture-software.md › VP9 hardware decode](architecture-software.md#vp9-hardware-decode).
+
+| Decode threads | Decoder CPU | Pictures a second | Longest stall |
+|---|---|---|---|
+| 3 (one per core) | 137% | 36 to 40 | 2.1 s |
+| 6 | 199% | 42 to 50 | 1.0 s |
+| 9 | 206% | 40 to 48 | 1.0 s |
+
+- More than six gained nothing. The file needs 60 pictures a second, so it still does not play smoothly there.
+- The limit is the waiting between threads. A 5 s clip of the file decoded by libavcodec alone on a Mac gave 162 pictures a second on three threads, 195 on five and 220 on six.
+
 ### Colour space on SDR software frames
 
 Measured on 2026-12-18 on a MacBook Air (M4, built-in P3 display, macOS 27.2.1): H.264 test clips of 24 grey steps and 16 colours, BT.709 video range unless noted, played on the software route with and without the colour space on the frame, and by AVPlayer. It decided that an SDR frame of the software decoder carries the space.

@@ -1,3 +1,4 @@
+import AetherLibavcodec
 import Testing
 @testable import AetherEngine
 
@@ -35,5 +36,12 @@ struct FrameDecodeThreadBudgetTests {
     @Test("playback decodes on at least one thread when the core count reads 0")
     func playbackThreadCountAtLeastOne() {
         #expect(SoftwareVideoDecoder.playbackThreadCount(activeProcessorCount: 0) == 1)
+    }
+
+    /// VP9 frame threads wait on each other, so a small processor gets twice as many as it has cores.
+    @Test("VP9 decodes on two threads per core on a small processor, never on fewer than one per core",
+          arguments: [(1, 2), (2, 4), (3, 6), (6, 6), (10, 10), (18, 16)])
+    func playbackThreadCountForVP9(cores: Int, threads: Int) {
+        #expect(SoftwareVideoDecoder.playbackThreadCount(activeProcessorCount: cores, codecID: AV_CODEC_ID_VP9) == threads)
     }
 }

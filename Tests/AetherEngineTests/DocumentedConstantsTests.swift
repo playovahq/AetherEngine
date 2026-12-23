@@ -1040,4 +1040,11 @@ final class DocumentedConstantsTests: XCTestCase {
         assertDocumented("A short jump that returns within 10 s", docs)
         assertDocumented("A stream whose packets lie 1 s or more apart", docs)
     }
+
+    // MARK: - VP9 decode threads (docs/architecture-software.md)
+
+    func testVP9DecodeThreadCountMatchesDocumentation() throws {
+        XCTAssertEqual(SoftwareVideoDecoder.vp9ThreadsBelowSixCores, 6)
+        assertDocumented("gives VP9 twice the cores, at most 6", try documentation())
+    }
 }

@@ -296,9 +296,17 @@ final class SoftwareVideoDecoder: VideoDecodingPipeline, @unchecked Sendable {
     /// 23, and a Live source whose reads stalled kept 17 frames it had already received off the
     /// screen. Capped it holds at most 15, as a 16-core Mac already did; that remaining delay is
     /// frame threading's own. Apple TV, iPhone and iPad have far fewer cores.
-    nonisolated static func playbackThreadCount(activeProcessorCount: Int) -> Int {
-        max(1, min(16, activeProcessorCount))
+    ///
+    /// VP9 frame threads wait on each other's reference rows, so one thread per core leaves cores idle on a
+    /// small processor. Twice the cores, at most `vp9ThreadsBelowSixCores`, decodes faster there. Each extra
+    /// thread holds one more frame back.
+    nonisolated static func playbackThreadCount(activeProcessorCount: Int, codecID: AVCodecID = AV_CODEC_ID_NONE) -> Int {
+        let onePerCore = max(1, min(16, activeProcessorCount))
+        guard codecID == AV_CODEC_ID_VP9 else { return onePerCore }
+        return max(onePerCore, min(vp9ThreadsBelowSixCores, onePerCore * 2))
     }
+
+    nonisolated static let vp9ThreadsBelowSixCores = 6
 
     /// The pixel buffer format this decoder hands the display layer, read off the decoded frame (audit
     /// DEC-107). The container's declaration alone missed two cases: `color_range` was never read, so a
@@ -545,7 +553,8 @@ final class SoftwareVideoDecoder: VideoDecodingPipeline, @unchecked Sendable {
                     ctx.pointee.thread_type = 0
                 } else {
                     ctx.pointee.thread_count = Int32(Self.playbackThreadCount(
-                        activeProcessorCount: ProcessInfo.processInfo.activeProcessorCount))
+                        activeProcessorCount: ProcessInfo.processInfo.activeProcessorCount,
+                        codecID: codecpar.pointee.codec_id))
                     ctx.pointee.thread_type = FF_THREAD_FRAME | FF_THREAD_SLICE
                 }
 
