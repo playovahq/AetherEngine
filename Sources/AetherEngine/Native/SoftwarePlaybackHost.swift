@@ -1828,6 +1828,7 @@ final class SoftwarePlaybackHost {
                            + (build.map { "x264 build \($0); the decoder assumes it" } ?? "no x264 build"),
                            category: .swPlayback)
         }
+        (videoDecoder as? SoftwareVideoDecoder)?.holdsBackDamagedStart = isLive
 
         let baseOnFrame: DecodedFrameHandler = { [weak self] pixelBuffer, pts, hdr10PlusData in
             guard let self else { return }
@@ -1874,6 +1875,7 @@ final class SoftwarePlaybackHost {
                 makeFallback: {
                     let decoder = SoftwareVideoDecoder()
                     decoder.deinterlaceConfig = self.deinterlaceConfig
+                    decoder.holdsBackDamagedStart = self.isLive
                     return decoder
                 },
                 stream: vStream,

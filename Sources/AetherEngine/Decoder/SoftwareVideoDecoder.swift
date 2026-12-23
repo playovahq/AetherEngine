@@ -365,6 +365,38 @@ final class SoftwareVideoDecoder: VideoDecodingPipeline, @unchecked Sendable {
     /// in drainDecodedFrames()). Guarded by `lock`.
     private var repairedTimestamps = 0
 
+    /// Whether damaged pictures at the start are held back. The playback host sets it for live sessions
+    /// BEFORE `open`: a live source opened again lands inside a GOP, libavcodec conceals the references it
+    /// never got, and those pictures are blocks of grey and green. Off for stills and the transcode, which
+    /// want every picture.
+    var holdsBackDamagedStart = false
+
+    /// Counts the held pictures from an open or a flush until the first clean one. Guarded by `lock`.
+    private var damagedStart = DamagedStart()
+
+    struct DamagedStart {
+        /// Two seconds at 25 fps. A broadcast whose pictures always carry decode errors is shown after that.
+        static let framesHeldAtMost = 50
+
+        private(set) var held = 0
+        private(set) var isOver = false
+
+        /// Whether this picture is held back. The first one that is not ends the hold.
+        mutating func holds(damaged: Bool) -> Bool {
+            guard !isOver else { return false }
+            if damaged, held < Self.framesHeldAtMost {
+                held += 1
+                return true
+            }
+            isOver = true
+            return false
+        }
+    }
+
+    static func isDamaged(_ frame: UnsafeMutablePointer<AVFrame>) -> Bool {
+        frame.pointee.decode_error_flags != 0 || (frame.pointee.flags & (1 << 0)) != 0  // AV_FRAME_FLAG_CORRUPT
+    }
+
     /// GPU-side copy from the hw-deinterlace filter's pool buffers into `pixelBufferPool` (see
     /// the VT branch in emit()). Created lazily on the first hw frame; guarded by `lock`.
     private var transferSession: VTPixelTransferSession?
@@ -382,6 +414,9 @@ final class SoftwareVideoDecoder: VideoDecodingPipeline, @unchecked Sendable {
     func open(stream: UnsafeMutablePointer<AVStream>, onFrame: @escaping DecodedFrameHandler) throws {
         self.onFrame = onFrame
         deinterlacer.config = deinterlaceConfig
+        lock.lock()
+        damagedStart = DamagedStart()
+        lock.unlock()
 
         guard let codecpar = stream.pointee.codecpar else {
             throw VideoDecoderError.noCodecParameters
@@ -773,6 +808,20 @@ final class SoftwareVideoDecoder: VideoDecodingPipeline, @unchecked Sendable {
                 }
             }
 
+            // Below the reads that want every decoded frame (HDR10, cache timing, captions).
+            if holdsBackDamagedStart, !damagedStart.isOver {
+                let damaged = Self.isDamaged(f)
+                if damagedStart.holds(damaged: damaged) {
+                    lock.unlock()
+                    continue
+                }
+                if damagedStart.held > 0 {
+                    EngineLog.emit("[SWDecoder] held back \(damagedStart.held) damaged frame(s) after an open or a flush; "
+                                   + (damaged ? "showing pictures again at the cap" : "the first clean picture is shown"),
+                                   category: .swPlayback)
+                }
+            }
+
             let isInterlaced = (f.pointee.flags & (1 << 3)) != 0  // AV_FRAME_FLAG_INTERLACED
             if isInterlaced || deinterlacer.isActive { deinterlaceTiming.addDecode(ms: receiveMs) }
             // #853: decimate stamps its output from the graph's first frame plus one tick per frame, so a
@@ -1075,6 +1124,7 @@ final class SoftwareVideoDecoder: VideoDecodingPipeline, @unchecked Sendable {
         if resetFilterGraph { deinterlacer.teardown() }
         deinterlaceTiming.noteDiscontinuity()
         rpuTable.removeAll()
+        damagedStart = DamagedStart()
         if let ctx = codecContext { avcodec_flush_buffers(ctx) }
         let pipeline = conversionPipeline
         lock.unlock()
