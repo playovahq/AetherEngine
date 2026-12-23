@@ -3901,7 +3901,7 @@ final class SoftwarePlaybackHost {
         recordingTap: @escaping @Sendable (UnsafeMutablePointer<AVPacket>) -> Void = { _ in },
         playedMedia: PlayedMediaLedger? = nil
     ) {
-        var timelineFold = LiveTimelineFold()
+        var timelineFold = LiveTimelineFold(foldsShortForwardJumps: true)
         var loggedSeamCount = 0
         var lastSeenExtradata: Data? = nil
         let replayReader = LiveReplayPacketReader(videoIndex: videoStreamIndex, audioIndex: audioStreamIndex,
@@ -4660,14 +4660,14 @@ final class SoftwarePlaybackHost {
         }
         // Clock arming: one-shot latch (seekClock is not idempotent -- re-calling snaps clock back to initialClockTime). Shared with host so a seek before first audio isn't overridden by a late re-arm.
 
-        // PTS-discontinuity fold (SW): accrue (jumpedPts - expectedContinuation) into discontinuityOffset; subtract from all subsequent PTS so the whole pipeline sees one continuous timeline. Threshold 10s (mirrors native producer); flush decoders at the seam.
+        // PTS-discontinuity fold (SW): accrue (jumpedPts - expectedContinuation) into discontinuityOffset; subtract from all subsequent PTS so the whole pipeline sees one continuous timeline. Threshold 10s (mirrors native producer), 2s forward on a live source; flush decoders at the seam.
         // Runs for live AND for forward-only (sequential-origin) VOD: IPTV timeshift archives are
         // chunked recordings whose every chunk restarts at PTS ~0 (device trace: 89 s chunk ending
         // at raw 2717.9 s, next chunk at 0.04 s; FFmpeg's 33-bit wrap correction turned that -2718 s
         // into +92726 s, the renderer then waited 25 h for the frame's display time and died with
         // -12080). Seekable VOD keeps the fold off: its timeline is trusted, and a threshold-sized
         // jump there is a container seek artifact the native path also leaves alone.
-        var timelineFold = LiveTimelineFold()
+        var timelineFold = LiveTimelineFold(foldsShortForwardJumps: isLive)
         var loggedSeamCount = 0
         let replayReader = isLive && directLiveSource == nil ? LiveReplayPacketReader(videoIndex: videoStreamIndex,
             audioIndex: audioStreamIndex, videoTimeBase: videoTimeBaseSeconds,
@@ -5351,7 +5351,7 @@ final class SoftwarePlaybackHost {
                packet.pointee.pts != Int64.min {
                 let tbSec = foldStream == .video ? videoTimeBaseSeconds : audioTimeBaseSeconds
                 if tbSec > 0, let seam = timelineFold.observe(foldStream, rawSeconds: Double(packet.pointee.pts) * tbSec) {
-                    if seam.stream == .video {
+                    if seam.stream == .video, !seam.takenBack {
                         // The video decoder is flushed where the first post-seam packet reaches it, not
                         // here: the parked pre-seam tail has to be decoded first, and waiting for it on
                         // this thread read no audio for as long as the FIFO held (~3.5 s on a 4 s lead,

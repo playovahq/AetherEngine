@@ -1026,4 +1026,18 @@ final class DocumentedConstantsTests: XCTestCase {
         assertDocumented("feeds the new track's kept packets from 0.25 s past the clock", docs)
         assertDocumented("waits up to 10 s for it, on either software live route", docs)
     }
+
+    // MARK: - Live timeline fold (docs/architecture-software.md)
+
+    func testLiveTimelineFoldNumbersMatchDocumentation() throws {
+        XCTAssertEqual(LiveTimelineFold.thresholdSeconds, 10)
+        XCTAssertEqual(LiveTimelineFold.shortForwardSeconds, 2)
+        XCTAssertEqual(LiveTimelineFold.lossEvidenceSeconds, 1)
+        XCTAssertEqual(LiveTimelineFold.denseIntervalSeconds, 1)
+        let docs = try documentation()
+        assertDocumented("On a live source a forward jump of 2 s or more folds too", docs)
+        assertDocumented("plays on for 1 s past the point the jump left from", docs)
+        assertDocumented("A short jump that returns within 10 s", docs)
+        assertDocumented("A stream whose packets lie 1 s or more apart", docs)
+    }
 }
