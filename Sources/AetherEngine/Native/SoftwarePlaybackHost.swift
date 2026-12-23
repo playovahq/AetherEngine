@@ -825,6 +825,17 @@ final class SoftwarePlaybackHost {
     nonisolated(unsafe) var handlesBursts = true
     nonisolated(unsafe) private var liveCadenceVerdictAtLoad: LiveSourceCadenceMemory.Verdict?
     nonisolated(unsafe) private var recordedContinuous = false
+    /// Whether the live source says its connect burst has landed (`LiveIngestSourceInfo.joinIsSpent`).
+    /// Set by the engine before `load()`; nil for a source that cannot tell.
+    nonisolated(unsafe) var liveJoinBurstLanded: (@Sendable () -> Bool)?
+    /// `LoadOptions.liveJoinTakesTheSourceAsServed`. Set by the engine before `load()`.
+    nonisolated(unsafe) var liveJoinTakesTheSourceAsServed = false {
+        didSet {
+            liveEdgeLock.lock()
+            liveJoinPolicy = SoftwareLiveJoinPolicy(takesTheSourceAsServed: liveJoinTakesTheSourceAsServed)
+            liveEdgeLock.unlock()
+        }
+    }
 
     /// AE#813: how far behind the newest media this live session holds. A source with no unit of its
     /// own (raw MPEG-TS) takes the one its arrivals show (`LiveBurstCadenceMeter`).
@@ -3515,7 +3526,7 @@ final class SoftwarePlaybackHost {
         retentionClaims.removeAll()
         liveEdgeLock.lock()
         sessionStartPts = .nan
-        liveJoinPolicy = SoftwareLiveJoinPolicy()
+        liveJoinPolicy = SoftwareLiveJoinPolicy(takesTheSourceAsServed: liveJoinTakesTheSourceAsServed)
         newestSourcePts = .nan
         liveEdgeLock.unlock()
         burstCadenceLock.withLock { burstCadence = LiveBurstCadenceMeter() }
@@ -3777,7 +3788,8 @@ final class SoftwarePlaybackHost {
                                                            at: ProcessInfo.processInfo.systemUptime,
                                                            leadSeconds: holdback.joinLeadSeconds,
                                                            minimumSpanSeconds: holdback.edgeCushionSeconds,
-                                                           burstLeadSeconds: burstLead)
+                                                           burstLeadSeconds: burstLead,
+                                                           burstLanded: self.liveJoinBurstLanded?() ?? false)
                 if decision != nil, self.liveJoinPolicy.detectedBursts {
                     self.burstCadenceLock.withLock {
                         self.burstCadence.assume(unitSeconds: SoftwareLiveHoldback.assumedBurstUnitSeconds)

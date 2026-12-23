@@ -49,6 +49,10 @@ struct SoftwareLiveJoinPolicy: Equatable {
         case place(targetPts: Double)
     }
 
+    /// `LoadOptions.liveJoinTakesTheSourceAsServed`: the source opens where the host wants the start,
+    /// so the first observation decides `.fromStart` and no burst is waited out.
+    let takesTheSourceAsServed: Bool
+
     private var firstObservedAt: TimeInterval?
     private var windowStartPts: Double?
     private var windowStartAt: TimeInterval?
@@ -57,6 +61,10 @@ struct SoftwareLiveJoinPolicy: Equatable {
     /// Set when a join with `burstLeadSeconds` found the source not flowing once its connect burst
     /// landed and started that far back.
     private(set) var detectedBursts = false
+
+    init(takesTheSourceAsServed: Bool = false) {
+        self.takesTheSourceAsServed = takesTheSourceAsServed
+    }
 
     /// Notes the ring's first and newest PTS at `now` (seconds on any monotonic clock); nil while the
     /// burst is still landing, then the decision, once. `leadSeconds` is the source's join lead,
@@ -71,19 +79,27 @@ struct SoftwareLiveJoinPolicy: Equatable {
     /// bursts does not find the playhead dry at its first one. The decision costs no time: it is taken
     /// at the moment the join started anyway. A continuous source that happened to sit between two
     /// chunks only starts further back, and its origin is remembered as continuous for the next join.
+    ///
+    /// `burstLanded` is the source's own word that its connect burst is in: a live HLS ingest that
+    /// has handed over its whole join batch and whose demuxer waits on an empty reader
+    /// (`LiveIngestSourceInfo.joinIsSpent`). Nothing more arrives until the next segment, so the
+    /// ring already holds everything the calm windows would wait for, and the join is placed now.
     mutating func observe(firstPts: Double, newestPts: Double, at now: TimeInterval,
                           leadSeconds: Double = Self.leadSeconds,
                           minimumSpanSeconds: Double? = nil,
-                          burstLeadSeconds: Double? = nil) -> Decision? {
-        guard let firstObservedAt, let windowStartPts, let windowStartAt else {
-            self.firstObservedAt = now
-            self.windowStartPts = newestPts
-            self.windowStartAt = now
-            return nil
+                          burstLeadSeconds: Double? = nil,
+                          burstLanded: Bool = false) -> Decision? {
+        if takesTheSourceAsServed { return .fromStart }
+        if firstObservedAt == nil {
+            firstObservedAt = now
+            windowStartPts = newestPts
+            windowStartAt = now
+            if !burstLanded { return nil }
         }
+        guard let firstObservedAt, let windowStartPts, let windowStartAt else { return nil }
         let elapsed = now - firstObservedAt
         if !settled {
-            var calm = elapsed >= Self.maximumSettleSeconds
+            var calm = burstLanded || elapsed >= Self.maximumSettleSeconds
             if !calm, elapsed >= Self.minimumSettleSeconds, now - windowStartAt >= Self.calmWindowSeconds {
                 let grew = newestPts - windowStartPts
                 let wall = now - windowStartAt

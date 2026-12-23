@@ -12,6 +12,11 @@ the public-API contract.
 
 ### Added
 
+- **`LoadOptions.liveJoinTakesTheSourceAsServed`: a live source the host has already placed starts without a burst
+  wait.** The software host's live join (DVR ring) decides on its first packets and plays from the ring's start, moved
+  to the first keyframe. For a host that reopens its own local copy of a channel a fixed distance back, as on an audio
+  switch. Off by default. Covered by `SoftwareLiveJoinPlacementTests`.
+
 - **DTS:X can decode while other DTS goes to the receiver (tvOS, experimental, AE#1302).** With
   `LoadOptions.audioBitstreamDecodesDTSX`, a DTS:X track no longer goes over the stereo transport, where many frames
   only fit as their core and a Denon AVR-X1700H and a Sony STR-DH790 dropped out at every switch. Off by default.
@@ -37,6 +42,10 @@ the public-API contract.
   `AETHER_BITSTREAM_REMOTEIO_NO_MEDIA_CLOCK`.
 
 ### Fixed
+
+- **Software live: an HLS join is placed as soon as its join batch has landed.** The live join (DVR ring) settles when
+  the ingest has handed over its whole join batch and the demuxer waits on an empty reader, instead of waiting out at
+  least 0.3 s and a quarter-second calm window. The start is the same one. Covered by `SoftwareLiveJoinPlacementTests`.
 
 - **A decoded title loaded right over a bitstream title gets the old sample rate back (tvOS, experimental).** Without
   a `stop()` in between, the output stayed at the bitstream's rate, up to 192 kHz, and tvOS resampled the sound.
