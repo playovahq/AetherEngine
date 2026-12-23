@@ -1030,4 +1030,11 @@ final class DocumentedConstantsTests: XCTestCase {
                          try documentation())
         assertDocumented("or after up to four when the backlog is already in the segment cache", try documentation())
     }
+
+    // MARK: - Damaged pictures at a live start (docs/architecture-software.md)
+
+    func testDamagedStartCapMatchesDocumentation() throws {
+        XCTAssertEqual(SoftwareVideoDecoder.DamagedStart.framesHeldAtMost, 50)
+        assertDocumented("After 50 held pictures the next one is shown whatever it says", try documentation())
+    }
 }

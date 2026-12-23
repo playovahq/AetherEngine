@@ -38,6 +38,11 @@ the public-API contract.
 
 ### Fixed
 
+- **Software live: a decoder that starts inside a GOP holds back its damaged first pictures.** Live TS opened again for
+  another audio stream lands wherever the broadcast is, and libavcodec's concealed pictures came out as blocks of grey
+  and green. On a live session pictures marked as damaged are now held until the first clean one, 50 at most. Covered
+  by `DamagedPictureAfterOpenTests`.
+
 - **A decoded title loaded right over a bitstream title gets the old sample rate back (tvOS, experimental).** Without
   a `stop()` in between, the output stayed at the bitstream's rate, up to 192 kHz, and tvOS resampled the sound.
 

@@ -17,6 +17,7 @@ Contents:
 - [Software decoder pipeline](#software-decoder-pipeline)
   - [How a session reaches this host](#how-a-session-reaches-this-host)
   - [Deinterlace timing log](#deinterlace-timing-log-ae1112)
+  - [Damaged pictures at a live start](#damaged-pictures-at-a-live-start)
   - [VP9 hardware decode](#vp9-hardware-decode) and [VideoToolbox output metadata](#videotoolbox-output-metadata)
   - [Clock and transport](#clock-and-transport) and [rebuffering on the on-demand loop](#rebuffering-on-the-on-demand-loop)
   - [Audio channel layout and timestamps](#audio-channel-layout-and-timestamps)
@@ -100,6 +101,15 @@ Every 240 input frames the decoder logs what the deinterlace graph cost its thre
 Numbers from a Mac: [measurements.md › Deinterlace graph cost](measurements.md#deinterlace-graph-cost-ae1112).
 
 **In the background the graph is built in software (AE#1217).** iOS refuses GPU command buffers from an app in the background (`kIOGPUCommandBufferCallbackErrorBackgroundExecutionNotPermitted`). The Metal graph built there cost about 300 ms on the decode thread and failed on its first frame, at every producer restart. `DeinterlaceFilter.appInBackground`, set by the engine's lifecycle observers, makes `.auto` build the software graph straight away. A GPU graph that the background stops anyway is dropped without counting toward `maxGraphErrors`, and the next graph built in the foreground tries the GPU again.
+
+### Damaged pictures at a live start
+
+A live source that is opened again, for example for another audio stream, can start the decoder inside a GOP. libavcodec then conceals the references it never got, and the pictures come out as blocks of grey and green. So on a live session `SoftwareVideoDecoder` holds back pictures libavcodec marks as damaged (`decode_error_flags`, or the corrupt flag) from each open and each flush until the first clean one (`holdsBackDamagedStart`).
+
+- After 50 held pictures the next one is shown whatever it says. Some broadcasts carry decode errors on every picture.
+- Only the picture waits. Captions, HDR10 values and timestamps are still read from a held frame.
+- The hold ends at the first clean picture. One that references a damaged picture without an error of its own is still shown.
+- Stills, the transcode and on-demand sessions show every picture.
 
 ### VP9 hardware decode
 
