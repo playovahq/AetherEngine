@@ -3822,6 +3822,7 @@ public final class HLSVideoEngine: @unchecked Sendable {
     var audioBridgeOutputBytesLifetime: Int64 { subsystemSnapshot().audioBridge?.outputBytesLifetime ?? 0 }
     var objectAudioActivity: ObjectAudioActivity? { subsystemSnapshot().audioBridge?.objectAudioActivity }
     var lastAVGapMs: Double { subsystemSnapshot().producer?.lastAVGapMs ?? 0 }
+    var lateAudioStart: HLSSegmentProducer.LateAudioStart? { subsystemSnapshot().producer?.lateAudioStart }
 
     /// Current route-aware cache contract. Byte fields come from the cache ledger, not segment-count
     /// estimates. The close-completion snapshot is also delivered through

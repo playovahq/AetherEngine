@@ -1007,4 +1007,11 @@ final class DocumentedConstantsTests: XCTestCase {
         XCTAssertEqual(SoftwareVideoDecoder.DamagedStart.framesHeldAtMost, 50)
         assertDocumented("After 50 held pictures the next one is shown whatever it says", try documentation())
     }
+
+    // MARK: - Seek before a late audio track (docs/api.md)
+
+    func testLateAudioStartGapMatchesDocumentation() throws {
+        XCTAssertEqual(HLSSegmentProducer.LateAudioStart.minimumGapSeconds, 0.75)
+        assertDocumented("first frame lies more than 0.75 s after the picture it was produced with", try documentation())
+    }
 }
