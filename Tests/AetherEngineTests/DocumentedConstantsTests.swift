@@ -1014,4 +1014,16 @@ final class DocumentedConstantsTests: XCTestCase {
         XCTAssertEqual(HLSSegmentProducer.LateAudioStart.minimumGapSeconds, 0.75)
         assertDocumented("first frame lies more than 0.75 s after the picture it was produced with", try documentation())
     }
+
+    // MARK: - Live audio switch without a ring (docs/api.md)
+
+    func testLiveSoundBacklogNumbersMatchDocumentation() throws {
+        XCTAssertEqual(LiveSoundBacklog.windowSeconds, 8)
+        XCTAssertEqual(LiveSoundBacklog.switchLeadSeconds, 0.25)
+        XCTAssertEqual(AetherEngine.liveAudioSwitchClockWaitSeconds, 10)
+        let docs = try documentation()
+        assertDocumented("It keeps the last 8 s of each other track in memory", docs)
+        assertDocumented("feeds the new track's kept packets from 0.25 s past the clock", docs)
+        assertDocumented("waits up to 10 s for it, on either software live route", docs)
+    }
 }

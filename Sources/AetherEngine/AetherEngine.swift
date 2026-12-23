@@ -10487,6 +10487,16 @@ public final class AetherEngine: ObservableObject {
 
     // MARK: - Audio / subtitle track selection
 
+    /// Whether `selectAudioTrack` switches the current session to another of its audio tracks in place:
+    /// a software live session with a ring or with the read loop's backlog. The position and the source
+    /// connection stay. False for every session that reloads for an audio pick.
+    public var switchesAudioInPlace: Bool {
+        playbackBackend == .software && (softwareHost?.switchesLiveAudioInPlace ?? false)
+    }
+
+    /// How long a live audio pick made before the clock started waits for it before switching in place.
+    nonisolated static let liveAudioSwitchClockWaitSeconds: Double = 10
+
     /// A VOD session on a sequential origin switches audio by a fresh load at the host's position.
     nonisolated static func audioSwitchNeedsFreshLoad(isLive: Bool, sequentialOrigin: Bool) -> Bool {
         !isLive && sequentialOrigin
@@ -10509,8 +10519,9 @@ public final class AetherEngine: ObservableObject {
     /// A live session on the software route with a ring (`dvrWindowSeconds`, or the live edge cushion)
     /// switches in place instead (AE#1100): the ring holds every audio track of the source, so the
     /// switch keeps the position, the rewind window and the source connection, and works on a
-    /// forward-only custom source too. Every other live session rebuilds, which opens the source again
-    /// (see `liveReopenURL`).
+    /// forward-only custom source too. A software live session without a ring switches in place as well:
+    /// its read loop keeps the recent past of every other audio track. Every other live session rebuilds,
+    /// which opens the source again (see `liveReopenURL`).
     public func selectAudioTrack(index: Int) {
         if videoRoute == .remoteBypass {
             EngineLog.emit(
@@ -10522,7 +10533,7 @@ public final class AetherEngine: ObservableObject {
         }
         // AE#1100: a switch the software host serves from its own ring never reads the source again,
         // so the two refusals below, both about reopening it, do not apply.
-        let switchesInPlace = softwareHost?.canSwitchLiveAudioInPlace(to: Int32(index)) ?? false
+        let switchesInPlace = softwareHost?.canSwitchLiveAudioInPlaceOnceTheClockStarts(to: Int32(index)) ?? false
         // Forward-only custom sources (incl. live HLS-ingest) can't rewind; rebuilding would re-consume a
         // drained FIFO and stall silently. Logged so a picker that does nothing is explainable.
         if !switchesInPlace, isCustomSource && !customSourceIsSeekable {
@@ -10578,6 +10589,17 @@ public final class AetherEngine: ObservableObject {
                 let selected = self.pendingAudioSelection ?? selected
                 self.pendingAudioSelection = nil
                 if self.activeAudioTrackIndex == selected { continue }
+                if let host = self.softwareHost, !host.canSwitchLiveAudioInPlace(to: Int32(selected)),
+                   host.canSwitchLiveAudioInPlaceOnceTheClockStarts(to: Int32(selected)) {
+                    let started = await host.clockStarts(within: Self.liveAudioSwitchClockWaitSeconds)
+                    guard !Task.isCancelled, self.audioSelectionEpoch == epoch, self.softwareHost === host else { return }
+                    if !started {
+                        EngineLog.emit(
+                            "[AetherEngine] selectAudioTrack(\(selected)): the clock did not start within "
+                            + "\(Self.liveAudioSwitchClockWaitSeconds) s; the in-place switch is tried anyway",
+                            category: .engine)
+                    }
+                }
                 if let host = self.softwareHost, host.canSwitchLiveAudioInPlace(to: Int32(selected)) {
                     let outcome = await host.switchLiveAudioInPlace(to: Int32(selected))
                     guard !Task.isCancelled, self.audioSelectionEpoch == epoch, self.softwareHost === host else { return }
