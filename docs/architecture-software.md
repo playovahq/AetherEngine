@@ -113,6 +113,12 @@ The software host first tries a hardware-only VideoToolbox session for VP9 profi
 
 Playback stays on the software presentation route, because AVPlayer's HLS path does not accept VP9. HEVC hardware probing, Dolby Vision selection and HDR10+ delivery work as before.
 
+**VP9 on libavcodec runs two threads per core on a small processor.** Its frame threads wait on each other's reference rows, so one thread per core leaves cores idle. `SoftwareVideoDecoder.playbackThreadCount` gives VP9 twice the cores, at most 6 (`vp9ThreadsBelowSixCores`) and never fewer than one per core, so 6 cores and more are unchanged. Every other codec gets one per core, at most 16.
+
+- Each extra thread holds one more frame back: 5 instead of 2 on three cores, live included.
+- A CPU transcode decodes through the same path and gets the same count. Stills decode on their own budget.
+- Numbers: [measurements.md](measurements.md#vp9-decode-threads-on-an-apple-tv-4k).
+
 ### Hardware decode for H.264 and HEVC
 
 H.264, and HEVC whose `hvcC` does not open a `HardwareVideoDecoder` session (in-band parameter sets, Annex-B extradata, so every live MPEG-TS), decode in `SoftwareVideoDecoder`. By default that is libavcodec on the CPU. With `LoadOptions.softwarePathHardwareDecode` on, the same decoder attaches a VideoToolbox device (`hw_device_ctx`) and its `get_format` picks `AV_PIX_FMT_VIDEOTOOLBOX`.

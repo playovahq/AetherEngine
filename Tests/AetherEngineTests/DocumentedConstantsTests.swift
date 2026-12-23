@@ -1030,4 +1030,11 @@ final class DocumentedConstantsTests: XCTestCase {
                          try documentation())
         assertDocumented("or after up to four when the backlog is already in the segment cache", try documentation())
     }
+
+    // MARK: - VP9 decode threads (docs/architecture-software.md)
+
+    func testVP9DecodeThreadCountMatchesDocumentation() throws {
+        XCTAssertEqual(SoftwareVideoDecoder.vp9ThreadsBelowSixCores, 6)
+        assertDocumented("gives VP9 twice the cores, at most 6", try documentation())
+    }
 }

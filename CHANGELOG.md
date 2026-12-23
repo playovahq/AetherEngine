@@ -38,6 +38,11 @@ the public-API contract.
 
 ### Fixed
 
+- **VP9 decodes faster in software on a small processor.** Its frame threads wait on each other's reference rows, so
+  one thread per core left cores idle. Below six cores VP9 now gets two threads per core, at most six. A
+  3840x2160p60 10-bit file on an A10X Apple TV 4K went from 36 to 40 pictures a second to 42 to 50 (2026-12-21), still
+  short of its 60. Covered by `FrameDecodeThreadBudgetTests`.
+
 - **A decoded title loaded right over a bitstream title gets the old sample rate back (tvOS, experimental).** Without
   a `stop()` in between, the output stayed at the bitstream's rate, up to 192 kHz, and tvOS resampled the sound.
 
