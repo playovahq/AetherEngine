@@ -12,6 +12,11 @@ the public-API contract.
 
 ### Added
 
+- **`LoadOptions.liveJoinTakesTheSourceAsServed`: a live source the host has already placed starts without a burst
+  wait.** The software host's live join (DVR ring) decides on its first packets and plays from the ring's start, moved
+  to the first keyframe. For a host that reopens its own local copy of a channel a fixed distance back, as on an audio
+  switch. Off by default. Covered by `SoftwareLiveJoinPlacementTests`.
+
 - **DTS:X can decode while other DTS goes to the receiver (tvOS, experimental, AE#1302).** With
   `LoadOptions.audioBitstreamDecodesDTSX`, a DTS:X track no longer goes over the stereo transport, where many frames
   only fit as their core and a Denon AVR-X1700H and a Sony STR-DH790 dropped out at every switch. Off by default.

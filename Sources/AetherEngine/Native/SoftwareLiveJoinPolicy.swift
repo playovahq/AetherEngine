@@ -49,6 +49,10 @@ struct SoftwareLiveJoinPolicy: Equatable {
         case place(targetPts: Double)
     }
 
+    /// `LoadOptions.liveJoinTakesTheSourceAsServed`: the source opens where the host wants the start,
+    /// so the first observation decides `.fromStart` and no burst is waited out.
+    let takesTheSourceAsServed: Bool
+
     private var firstObservedAt: TimeInterval?
     private var windowStartPts: Double?
     private var windowStartAt: TimeInterval?
@@ -57,6 +61,10 @@ struct SoftwareLiveJoinPolicy: Equatable {
     /// Set when a join with `burstLeadSeconds` found the source not flowing once its connect burst
     /// landed and started that far back.
     private(set) var detectedBursts = false
+
+    init(takesTheSourceAsServed: Bool = false) {
+        self.takesTheSourceAsServed = takesTheSourceAsServed
+    }
 
     /// Notes the ring's first and newest PTS at `now` (seconds on any monotonic clock); nil while the
     /// burst is still landing, then the decision, once. `leadSeconds` is the source's join lead,
@@ -75,6 +83,7 @@ struct SoftwareLiveJoinPolicy: Equatable {
                           leadSeconds: Double = Self.leadSeconds,
                           minimumSpanSeconds: Double? = nil,
                           burstLeadSeconds: Double? = nil) -> Decision? {
+        if takesTheSourceAsServed { return .fromStart }
         guard let firstObservedAt, let windowStartPts, let windowStartAt else {
             self.firstObservedAt = now
             self.windowStartPts = newestPts

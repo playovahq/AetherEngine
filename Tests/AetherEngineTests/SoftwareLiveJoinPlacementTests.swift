@@ -149,4 +149,42 @@ struct SoftwareLiveJoinPlacementTests {
         #expect(SoftwareLiveHoldback.continuous.resumeCatchUpSpanSeconds
                 == SoftwareLiveJoinPolicy.leadSeconds + SoftwareLiveJoinPolicy.minimumSkipSeconds)
     }
+
+    /// A host's rejoin of its own copy of the channel, handed 3 s back at loopback speed: 5 s of media
+    /// at once, then real time. The default join waits out that burst; a join that takes the source
+    /// as served starts on its first observation, whatever the source has sent by then.
+    @Test("a join that takes the source as served decides on its first observation")
+    func servedSourceDecidesAtOnce() throws {
+        let first = 3.31
+        let burst = { (now: TimeInterval) in now < 0.02 ? first + 250 * now : first + 5 + (now - 0.02) }
+        var waiting = SoftwareLiveJoinPolicy()
+        var served = SoftwareLiveJoinPolicy(takesTheSourceAsServed: true)
+        var waitedUntil: TimeInterval?
+        var servedAt: TimeInterval?
+        var servedDecision: SoftwareLiveJoinPolicy.Decision?
+        var now: TimeInterval = 0
+        while now <= 2, waitedUntil == nil || servedAt == nil {
+            if waitedUntil == nil, waiting.observe(firstPts: first, newestPts: burst(now), at: now) != nil { waitedUntil = now }
+            if servedAt == nil, let decision = served.observe(firstPts: first, newestPts: burst(now), at: now) {
+                servedAt = now
+                servedDecision = decision
+            }
+            now += 0.05
+        }
+        #expect(try #require(servedAt) == 0)
+        #expect(servedDecision == .fromStart)
+        #expect(try #require(waitedUntil) >= SoftwareLiveJoinPolicy.minimumSettleSeconds)
+    }
+
+    @Test("a source taken as served plays from its start even when a burst would be placed behind the newest media")
+    func servedSourceIsNeverPlaced() {
+        var served = SoftwareLiveJoinPolicy(takesTheSourceAsServed: true)
+        #expect(served.observe(firstPts: 0, newestPts: 18, at: 0, minimumSpanSeconds: 30) == .fromStart)
+    }
+
+    @Test("a load takes no source as served unless the host says so")
+    func defaultWaitsForTheBurst() {
+        #expect(LoadOptions().liveJoinTakesTheSourceAsServed == false)
+        #expect(SoftwareLiveJoinPolicy().takesTheSourceAsServed == false)
+    }
 }

@@ -1546,6 +1546,15 @@ Two raw MPEG-TS H.264 IPTV channels, same Mac and day, `aetherctl play --live --
 - **The first frame came 1.2 s later on both channels**, against holds of 1.16 s and 0.92 s.
 - **"Behind" swings on both builds**, because the second channel sends in bunches every few seconds. The `-12888` warnings mid-run on both builds come from the same bunches, not from the join.
 
+### Live join: the burst wait on a source the host placed
+
+Measured between 2026-12-12 and 2026-12-14 on an Apple TV 4K (A10X, tvOS 26.6.1), engine 7.66.0 with host patches, on a software live session with a DVR ring that a host opened again for another audio stream. It decided that a source the host placed does not wait for the burst.
+
+Current rule: [formats.md › Raw live MPEG-TS and the live join](formats.md#raw-live-mpeg-ts-and-the-live-join).
+
+- A loopback MPEG-TS copy opened 3 s back: 0.87 s from `ready` to the join (2026-12-14), of 1.6 to 2.2 s for the whole switch.
+- These are the times before the change. The switch after it has not been measured yet.
+
 ### Live join: sealing over the upstream segment
 
 Measured against late-delivering origins: sealing a live join over the whole upstream segment cuts `-12888` errors and stalls, at the cost of a deeper holdback. The seal (the TARGETDURATION the engine serves, which sets the holdback AVPlayer keeps behind the live edge) is bounded by what the join pays for.

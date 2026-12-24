@@ -825,6 +825,14 @@ final class SoftwarePlaybackHost {
     nonisolated(unsafe) var handlesBursts = true
     nonisolated(unsafe) private var liveCadenceVerdictAtLoad: LiveSourceCadenceMemory.Verdict?
     nonisolated(unsafe) private var recordedContinuous = false
+    /// `LoadOptions.liveJoinTakesTheSourceAsServed`. Set by the engine before `load()`.
+    nonisolated(unsafe) var liveJoinTakesTheSourceAsServed = false {
+        didSet {
+            liveEdgeLock.lock()
+            liveJoinPolicy = SoftwareLiveJoinPolicy(takesTheSourceAsServed: liveJoinTakesTheSourceAsServed)
+            liveEdgeLock.unlock()
+        }
+    }
 
     /// AE#813: how far behind the newest media this live session holds. A source with no unit of its
     /// own (raw MPEG-TS) takes the one its arrivals show (`LiveBurstCadenceMeter`).
@@ -3515,7 +3523,7 @@ final class SoftwarePlaybackHost {
         retentionClaims.removeAll()
         liveEdgeLock.lock()
         sessionStartPts = .nan
-        liveJoinPolicy = SoftwareLiveJoinPolicy()
+        liveJoinPolicy = SoftwareLiveJoinPolicy(takesTheSourceAsServed: liveJoinTakesTheSourceAsServed)
         newestSourcePts = .nan
         liveEdgeLock.unlock()
         burstCadenceLock.withLock { burstCadence = LiveBurstCadenceMeter() }
