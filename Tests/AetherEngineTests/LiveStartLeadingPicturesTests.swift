@@ -31,7 +31,7 @@ struct LiveStartLeadingPicturesTests {
         }
         while let packet = try demuxer.readPacket() { packets.append(packet) }
         let keyframes = packets.indices.filter { packets[$0].pointee.flags & 1 != 0 }
-        #expect(keyframes.count == 3)
+        try #require(keyframes.count == 3)
 
         let shown = Shown()
         let decoder = SoftwareVideoDecoder()
