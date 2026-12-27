@@ -388,6 +388,37 @@ struct LiveTimelineFoldTests {
         #expect(fold.offsetSeconds(for: .audio) == fold.offsetSeconds(for: .video))
     }
 
+    @Test("a jump only the video has crossed leaves the audio on its own offset")
+    func videoCrossesBeforeTheKeyframe() {
+        var fold = LiveTimelineFold(foldsShortForwardJumps: true)
+        for t in [10, 10.1, 10.2, 10.3] {
+            fold.observe(.audio, rawSeconds: t)
+            fold.observe(.video, rawSeconds: t)
+        }
+        fold.observe(.video, rawSeconds: 90_000)
+        fold.startAudioAgain()
+        fold.observe(.audio, rawSeconds: 10.35)
+        #expect(fold.offsetSeconds(for: .audio) == 0)
+        fold.observe(.audio, rawSeconds: 90_000.05)
+        #expect(fold.offsetSeconds(for: .audio) == fold.offsetSeconds(for: .video))
+        #expect(fold.offsetSeconds(for: .video) > 89_000)
+    }
+
+    @Test("a jump only the audio has crossed is kept for the video to follow")
+    func audioCrossesBeforeTheKeyframe() {
+        var fold = LiveTimelineFold(foldsShortForwardJumps: true)
+        for t in [10, 10.1, 10.2, 10.3] {
+            fold.observe(.audio, rawSeconds: t)
+            fold.observe(.video, rawSeconds: t)
+        }
+        fold.observe(.audio, rawSeconds: 90_000)
+        fold.startAudioAgain()
+        fold.observe(.audio, rawSeconds: 90_000.1)
+        #expect(fold.offsetSeconds(for: .audio) > 89_000)
+        fold.observe(.video, rawSeconds: 90_000.05)
+        #expect(fold.offsetSeconds(for: .video) == fold.offsetSeconds(for: .audio))
+    }
+
     @Test("audio that starts again takes the offset the video has folded onto")
     func startedAgainAudioFollowsTheVideo() {
         var fold = LiveTimelineFold(foldsShortForwardJumps: true)
